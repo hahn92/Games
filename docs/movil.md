@@ -29,7 +29,11 @@ MobileLayout({
 Optional keys: `onMobile(gameSide, vHeight)` / `onReset(gameSide)` for extra `gameSide`
 setup (wordle), `mobileOnly: true` to skip the `innerWidth < 900` branch (snake, hangman),
 `background` for a custom backdrop (pacman uses `'#000'`), `startBtn: false` to never
-reveal `#mobileStartBtn` (hangman), `stopPropagation: true` (flappybird).
+reveal `#mobileStartBtn` (hoy no lo usa ninguno), `stopPropagation: true` (flappybird).
+
+**El viewport lleva `minimum-scale=1`**, y lo pone `mobile-layout.js`. Sin él Chrome
+se aleja si algo mide más que la pantalla mientras carga, `innerWidth` da 414 en un
+teléfono de 390 y el tablero sale descentrado — unas veces sí y otras no.
 
 The module handles, once, for every game:
 
@@ -117,8 +121,28 @@ fundación y el contador de movimientos avanza.
 
 **Every game MUST include the inter-game navigation bar.** It is provided by `fullscreen-btn.js`, which renders the navigation bar on all devices (and the fullscreen/landscape button on mobile). There are no exceptions — any new or existing game without it is considered incomplete.
 
-La barra lleva ahora cuatro controles: anterior, catálogo, siguiente y **silencio**
-(ver [Sonido](./audio.md)).
+La barra lleva cinco controles: anterior, catálogo, siguiente, **pausa** y
+**silencio** (ver [Sonido](./audio.md)).
+
+### Pausa
+
+El botón —y la tecla `P`, menos en wordle, hangman y typingspeed, donde es una
+letra— sale sólo con partida en marcha. Abre un panel con Continuar, Reiniciar y
+Salir; en móvil es la única forma de reiniciar a media partida, porque el panel
+lateral está oculto. **Cambiar de pestaña o bloquear el teléfono pausa solo.**
+
+«Partida en marcha» es Iniciar desactivado, o sea `gameControls.running()`. Una
+docena de juegos lo deja activo a propósito; en ésos cuenta que se haya pulsado un
+botón de arranque y no haya un resultado en pantalla. ajedrez, damas, reversi y
+hanoi no tienen Iniciar ni nada que se mueva solo, y no la llevan.
+
+En el teléfono, durante la partida, las flechas de anterior y siguiente se
+esconden: pegadas al tablero sólo servían para salirse sin querer, y su hueco lo
+gana el marcador (`.nav-compacta`, 124 px en vez de 152). En la pausa vuelven.
+
+El reloj que se para es `GU.clock` → [Toolkit](./toolkit.md).
+
+### La lista de juegos
 
 **Añadir el juego al array `GAMES` de `fullscreen-btn.js` es parte de crearlo.**
 La barra se construye sólo si `findGameIndex()` encuentra la carpeta, así que un

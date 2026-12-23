@@ -1,7 +1,7 @@
 # Trampas conocidas
 
-Cinco formas de romper un juego sin que se note. Tres no dan error en consola;
-las otras dos lo dan, y aun así el juego parece que simplemente no ha arrancado
+Seis formas de romper un juego sin que se note. Tres no dan error en consola;
+las otras tres lo dan, y aun así el juego parece que simplemente no ha arrancado
 o que le falla otra cosa. Todas costaron tiempo una vez.
 
 ## Critical: Never use emoji on canvas
@@ -125,6 +125,21 @@ lectura (se ignora, como `history`).
 Los demás nombres peligrosos —`top`, `length`, `parent`, `closed`— aparecen en
 seis juegos, pero **dentro de funciones**, así que son variables locales y no
 tocan nada.
+
+## Un final de partida que lanza
+
+`spaceinvaders` y `whackamole` se jugaban perfectamente y **no terminaban nunca**: al
+perder, `endGame()` usaba un nombre que no existía y la excepción se llevaba el
+resto de la función — ni popup, ni récord, ni «Jugar de nuevo». asteroids había
+tenido el mismo fallo. Las tres veces fue el resto de una migración:
+
+- en spaceinvaders, `var gameBest = GU.highScore(...)` se había pegado **dentro** de
+  `resetGame()`, así que `endGame()` no lo veía;
+- en whackamole, la lista `holeTimeouts` pasó a llamarse `holeTimers` en todo el
+  fichero menos en `gameOver()`. Y su récord no se guardaba en ningún sitio.
+
+Los barridos que cargan la página y dan dos clics no llegan al final de la partida.
+`node juegos.test.js` sí.
 
 ## Never call `adjustMobileLayout()` by hand
 
