@@ -203,6 +203,179 @@
     }
 
     /* ═══════════════════════════════════════════════════════════
+       Clock — el reloj que se puede parar
+    ═══════════════════════════════════════════════════════════ */
+
+    /* La pausa de los ochenta juegos, hecha una vez.
+     *
+     * Un juego mide el tiempo por cinco sitios —requestAnimationFrame,
+     * setTimeout, setInterval, performance.now y Date.now— y casi todos los
+     * juegos usan varios a la vez. Pausar parando sólo el bucle deja corriendo lo
+     * demás: el cronómetro del sudoku sigue contando, el topo se esconde y la IA
+     * mueve con el tablero tapado. Y hacerlo juego a juego son ochenta sitios
+     * donde olvidarse de uno.
+     *
+     * Este fichero se carga antes que main.js, así que aquí se sustituyen los
+     * cinco por versiones que comparten un reloj parable. El juego no se entera:
+     * al reanudar, el tiempo sigue exactamente donde estaba, sin salto.
+     *
+     *   GU.clock.pause() / .resume() / .paused()
+     *   GU.clock.onChange(fn)   fn(estaEnPausa)
+     *   GU.clock.real           los temporizadores de verdad, para lo que tiene
+     *                           que seguir vivo durante la pausa (la propia
+     *                           interfaz, la pantalla completa)
+     *
+     * Quien pone el botón es fullscreen-btn.js; un juego no monta el suyo. */
+    var clock = (function () {
+        var perf = global.performance;
+        var real = {
+            requestAnimationFrame: bound('requestAnimationFrame'),
+            cancelAnimationFrame:  bound('cancelAnimationFrame'),
+            setTimeout:    bound('setTimeout'),
+            clearTimeout:  bound('clearTimeout'),
+            setInterval:   bound('setInterval'),
+            clearInterval: bound('clearInterval'),
+            now:     perf && perf.now ? perf.now.bind(perf) : Date.now.bind(Date),
+            dateNow: Date.now.bind(Date)
+        };
+        function bound(name) {
+            return typeof global[name] === 'function' ? global[name].bind(global) : null;
+        }
+
+        var stopped = 0;        // ms acumulados en pausas ya terminadas
+        var pausedAt = null;    // instante real en que empezó la pausa en curso
+        var listeners = [];
+        var frames = {};        // id propio -> {fn, rid}
+        var timers = {};        // id propio -> {fn, args, ms, rep, rid, due}
+        /* Muy por encima de los ids nativos: antes de este fichero ya se han
+         * creado temporizadores (mobile-layout, audio) y su id tiene que seguir
+         * pudiéndose cancelar sin confundirse con uno de aquí. */
+        var nextId = 1e9;
+
+        function offset() { return stopped + (pausedAt === null ? 0 : real.now() - pausedAt); }
+        /* En pausa sale de `pausedAt` y no de restar dos lecturas: dos llamadas a
+         * real.now() no coinciden, y el reloj parado temblaba unos microsegundos. */
+        function now() { return (pausedAt === null ? real.now() : pausedAt) - stopped; }
+
+        /* ── frames ── */
+        function askFrame(id) {
+            var f = frames[id];
+            f.rid = real.requestAnimationFrame(function (ts) {
+                /* En pausa no se ejecuta ni se pierde: resume() lo vuelve a pedir. */
+                if (pausedAt !== null) { f.rid = null; return; }
+                delete frames[id];
+                f.fn.call(global, ts - stopped);
+            });
+        }
+        function raf(fn) {
+            var id = nextId++;
+            frames[id] = { fn: fn, rid: null };
+            if (pausedAt === null) askFrame(id);
+            return id;
+        }
+        function caf(id) {
+            var f = frames[id];
+            if (!f) { real.cancelAnimationFrame(id); return; }
+            delete frames[id];
+            if (f.rid !== null) real.cancelAnimationFrame(f.rid);
+        }
+
+        /* ── temporizadores ── */
+        function arm(id, wait) {
+            var t = timers[id];
+            t.due = now() + wait;
+            t.rid = real.setTimeout(function () {
+                /* Antes de llamar, porque fn puede cancelarlo. Se descuenta el
+                 * retraso con el que ha llegado: si no, cada tic se retrasa un
+                 * poco y un cronómetro de un minuto dura más de un minuto. */
+                if (t.rep) arm(id, t.ms - Math.max(0, now() - t.due) % t.ms);
+                else delete timers[id];
+                t.fn.apply(global, t.args);
+            }, wait);
+        }
+        function add(fn, ms, rep, args) {
+            var id = nextId++;
+            ms = Math.max(rep ? 4 : 0, +ms || 0);
+            timers[id] = { fn: fn, args: args, ms: ms, rep: rep, rid: null, due: now() + ms };
+            if (pausedAt === null) arm(id, ms);
+            return id;
+        }
+        function clear(id) {
+            var t = timers[id];
+            if (!t) { real.clearTimeout(id); return; }
+            delete timers[id];
+            if (t.rid !== null) real.clearTimeout(t.rid);
+        }
+        function rest(a) { return Array.prototype.slice.call(a, 2); }
+
+        function notify(p) {
+            for (var i = 0; i < listeners.length; i++) listeners[i](p);
+        }
+
+        function pause() {
+            if (pausedAt !== null) return;
+            pausedAt = real.now();
+            for (var id in timers) {
+                if (timers[id].rid !== null) real.clearTimeout(timers[id].rid);
+                timers[id].rid = null;
+            }
+            notify(true);
+        }
+        function resume() {
+            if (pausedAt === null) return;
+            stopped += real.now() - pausedAt;
+            pausedAt = null;
+            var t = now(), id;
+            for (id in timers) arm(id, Math.max(0, timers[id].due - t));
+            for (id in frames) if (frames[id].rid === null) askFrame(id);
+            notify(false);
+        }
+
+        /* Sin estas piezas (un host exótico, las pruebas) no se sustituye nada:
+         * el juego corre igual, sólo que sin pausa. */
+        var usable = real.requestAnimationFrame && real.cancelAnimationFrame &&
+                     real.setTimeout && real.clearTimeout && perf && perf.now;
+        if (usable) {
+            global.requestAnimationFrame = raf;
+            global.cancelAnimationFrame  = caf;
+            global.setTimeout  = function (fn, ms) {
+                if (typeof fn !== 'function') return real.setTimeout(fn, ms);
+                return add(fn, ms, false, rest(arguments));
+            };
+            global.setInterval = function (fn, ms) {
+                if (typeof fn !== 'function') return real.setInterval(fn, ms);
+                return add(fn, ms, true, rest(arguments));
+            };
+            global.clearTimeout = global.clearInterval = clear;
+            perf.now = now;
+            Date.now = function () { return Math.round(real.dateNow() - offset()); };
+
+            /* Con la partida parada, ninguna tecla llega al juego. En captura y
+             * sobre window, y registrado antes que main.js, así que va primero.
+             * El keyup SÍ pasa: soltar una tecla durante la pausa tiene que
+             * soltarla, o se queda encallada al volver. */
+            if (global.addEventListener) {
+                global.addEventListener('keydown', function (e) {
+                    if (pausedAt === null) return;
+                    if (e.key === 'Escape' || ((e.key === 'p' || e.key === 'P') && !e.repeat)) {
+                        e.preventDefault();
+                        resume();
+                    }
+                    e.stopImmediatePropagation();
+                }, true);
+            }
+        }
+
+        return {
+            pause:    usable ? pause : function () {},
+            resume:   usable ? resume : function () {},
+            paused:   function () { return pausedAt !== null; },
+            onChange: function (fn) { listeners.push(fn); },
+            real: real
+        };
+    }());
+
+    /* ═══════════════════════════════════════════════════════════
        Loop
     ═══════════════════════════════════════════════════════════ */
 
@@ -1297,6 +1470,7 @@
         target.addEventListener('keydown', onDown, prevent ? { passive: false } : undefined);
         target.addEventListener('keyup', onUp, prevent ? { passive: false } : undefined);
         global.addEventListener('blur', releaseAll);
+        clock.onChange(function (p) { if (p) releaseAll(); });
         if (global.document) {
             global.document.addEventListener('visibilitychange', function () {
                 if (global.document.hidden) releaseAll();
@@ -2290,7 +2464,7 @@
 
     var GameUtils = {
         rafInterval: rafInterval, rafClear: rafClear, rafLoop: rafLoop,
-        rafDraw: rafDraw,
+        rafDraw: rafDraw, clock: clock,
         idleScreen: idleScreen, toast: toast, minimax: minimax,
         drawDie: drawDie, rollDie: rollDie, cards: cards,
         canvasButtons: canvasButtons,

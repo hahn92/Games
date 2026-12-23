@@ -8,6 +8,14 @@
             (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     }
 
+    /* La rotación y la pantalla completa no son del juego: tienen que seguir
+       funcionando con la partida en pausa, así que usan el temporizador de
+       verdad y no el que se para (GU.clock, en game-utils.js). */
+    function despues(fn, ms) {
+        var real = window.GU && window.GU.clock && window.GU.clock.real;
+        return (real || window).setTimeout(fn, ms);
+    }
+
     /* ── Game list (same order as catalog) ─────────────────────────── */
     var GAMES = [
         ['snake',        'Snake Clásico'],
@@ -161,6 +169,145 @@
         if (persist && window.GameStore) window.GameStore.setNum(MUTE_KEY, m ? 1 : 0);
     }
 
+    /* ── Pausa ──────────────────────────────────────────────────────
+       El reloj que se para vive en game-utils.js (GU.clock); aquí sólo están el
+       botón, el panel y la decisión de cuándo tiene sentido ofrecerla. Un juego
+       no hace nada para tenerla, y NO debe montar la suya: dos controles del
+       mismo estado acaban discrepando.
+
+       Se ofrece sólo con partida en marcha. La señal es Iniciar desactivado, que
+       es lo que hace gameControls.running(). Una docena de juegos lo deja activo
+       a propósito (sirve de «nueva partida»): en ésos cuenta que se haya pulsado
+       alguno de los botones que arrancan y que no haya un resultado en pantalla.
+       Los que no tienen Iniciar —ajedrez, damas, reversi, hanoi— no llevan reloj
+       ni nada que se mueva solo, así que no la necesitan. */
+
+    /* En estos la P es una letra del juego. Se pausan con el botón. */
+    var P_ES_LETRA = { wordle: 1, hangman: 1, typingspeed: 1 };
+
+    function setupPause(folder, nav) {
+        var clock    = window.GU && window.GU.clock;
+        var startBtn = document.getElementById('startBtn');
+        if (!clock || !startBtn || !window.MutationObserver) return;
+
+        var arrancado = false;      // se ha pulsado un botón que empieza partida
+        var usaDisabled = false;    // este juego desactiva Iniciar mientras se juega
+        var btn = nav.pauseBtn;
+        var panel = null, volverA = null;
+
+        function resultadoVisible() {
+            var l = document.querySelectorAll('.popup,.result-overlay');
+            for (var i = 0; i < l.length; i++) {
+                if (getComputedStyle(l[i]).display !== 'none') return true;
+            }
+            return false;
+        }
+        function jugando() {
+            if (startBtn.disabled) usaDisabled = true;
+            if (resultadoVisible()) return false;
+            return usaDisabled ? startBtn.disabled : arrancado;
+        }
+
+        function sync() {
+            var enPausa = clock.paused();
+            var activa  = enPausa || jugando();
+            btn.style.display = activa ? 'flex' : 'none';
+            nav.pauseSep.style.display = activa ? '' : 'none';
+            /* En un teléfono, anterior y siguiente dejan su sitio durante la
+               partida: pegadas al tablero sólo sirven para salirse sin querer, y
+               lo que ocupan le hace falta al marcador. En la pausa vuelven. */
+            var compacta = isMobile() && activa && !enPausa;
+            nav.arrows.forEach(function (n) { n.style.display = compacta ? 'none' : n.dataset.display; });
+            document.documentElement.classList.toggle('nav-compacta', compacta);
+        }
+
+        function buildPanel() {
+            panel = document.createElement('div');
+            panel.id = 'pausePanel';
+            panel.className = 'pause-panel';
+            panel.setAttribute('role', 'dialog');
+            panel.setAttribute('aria-modal', 'true');
+            panel.setAttribute('aria-labelledby', 'pauseTitle');
+            panel.innerHTML =
+                '<div class="pause-box"><h2 id="pauseTitle">En pausa</h2>' +
+                '<button type="button" data-act="resume">Continuar</button>' +
+                '<button type="button" data-act="restart">Reiniciar</button>' +
+                '<a href="../">Salir al catálogo</a>' +
+                '<p class="pause-hint">P o Escape para continuar</p></div>';
+            panel.addEventListener('click', function (e) {
+                var act = e.target.getAttribute && e.target.getAttribute('data-act');
+                if (!act) return;
+                clock.resume();
+                /* El botón original, no una copia de su lógica. */
+                if (act === 'restart') document.getElementById('restartBtn').click();
+            });
+            document.body.appendChild(panel);
+        }
+
+        function pausar() {
+            if (clock.paused() || !jugando()) return;
+            clock.pause();
+        }
+
+        clock.onChange(function (enPausa) {
+            if (!panel) buildPanel();
+            document.documentElement.classList.toggle('en-pausa', enPausa);
+            panel.style.display = enPausa ? 'flex' : 'none';
+            if (enPausa) {
+                var restart = document.getElementById('restartBtn');
+                panel.querySelector('[data-act="restart"]').style.display =
+                    restart && !restart.disabled ? '' : 'none';
+                volverA = document.activeElement;
+                panel.querySelector('[data-act="resume"]').focus();
+            } else if (volverA && volverA.focus && volverA !== btn && volverA !== document.body) {
+                /* El tablero recupera el foco; el botón de pausa no, o Espacio
+                   volvería a pausar en vez de saltar o disparar. */
+                volverA.focus();
+            } else if (document.activeElement) {
+                document.activeElement.blur();
+            }
+            sync();
+        });
+
+        btn.addEventListener('click', function () {
+            if (clock.paused()) clock.resume(); else pausar();
+        });
+
+        /* En captura: el juego no tiene por qué ver la P que ha pausado. Con la
+           partida ya parada las teclas las atiende GU.clock. */
+        window.addEventListener('keydown', function (e) {
+            if (e.key !== 'p' && e.key !== 'P') return;
+            if (P_ES_LETRA[folder] || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+            if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
+            if (!jugando()) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            pausar();
+        }, true);
+
+        /* Cambiar de pestaña o bloquear el móvil pausa solo. rAF ya se detenía,
+           pero los temporizadores no: al volver, el reloj del sudoku había
+           seguido corriendo y la máquina había movido. */
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) pausar();
+        });
+
+        document.addEventListener('click', function (e) {
+            var t = e.target && e.target.closest &&
+                    e.target.closest('#startBtn,#restartBtn,#playAgainBtn');
+            if (!t) return;
+            arrancado = true;
+            clock.real.setTimeout(sync, 0);     // cuando el juego ya ha reaccionado
+        }, true);
+
+        var mo = new MutationObserver(sync);
+        mo.observe(startBtn, { attributes: true, attributeFilter: ['disabled'] });
+        document.querySelectorAll('.popup,.result-overlay').forEach(function (p) {
+            mo.observe(p, { attributes: true, attributeFilter: ['style', 'class'] });
+        });
+        sync();
+    }
+
     /* ── Build navigation bar ───────────────────────────────────────── */
     function buildNav(idx) {
         var prev = idx > 0 ? GAMES[idx - 1] : null;
@@ -281,33 +428,67 @@
             return s;
         }
 
+        function svgPause() {
+            return '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>';
+        }
+
+        /* Nace oculto: setupPause() lo enseña cuando hay partida. */
+        function makePauseBtn() {
+            var b = document.createElement('button');
+            b.id = 'pauseBtn';
+            b.type = 'button';
+            b.title = 'Pausa (P)';
+            b.setAttribute('aria-label', 'Pausar la partida');
+            b.innerHTML = svgPause();
+            b.style.cssText =
+                'color:#8fd3f4;background:none;border:0;padding:0;margin:0;display:none;' +
+                'width:28px;height:28px;align-items:center;justify-content:center;' +
+                'border-radius:50%;transition:background 0.15s;cursor:pointer;' +
+                'touch-action:manipulation;-webkit-tap-highlight-color:transparent;flex-shrink:0;';
+            b.addEventListener('mouseenter', function () { this.style.background = 'rgba(143,211,244,0.18)'; });
+            b.addEventListener('mouseleave', function () { this.style.background = ''; });
+            return b;
+        }
+
+        /* Lo que setupPause() enseña y esconde. */
+        nav.arrows = [];
+        function plegable(n) { n.dataset.display = n.style.display; nav.arrows.push(n); return n; }
+
         // Prev
         var homeHref = '../';
-        nav.appendChild(makeBtn(
+        nav.appendChild(plegable(makeBtn(
             svgLeft(),
             prev ? ('../' + prev[0] + '/') : '#',
             prev ? ('◀ ' + prev[1]) : 'Primer juego',
             !prev
-        ));
-        nav.appendChild(sep());
+        )));
+        nav.appendChild(plegable(sep()));
 
         // Home
         nav.appendChild(makeBtn(svgHome(), homeHref, 'Catálogo de juegos', false));
         nav.appendChild(sep());
 
         // Next
-        nav.appendChild(makeBtn(
+        nav.appendChild(plegable(makeBtn(
             svgRight(),
             next ? ('../' + next[0] + '/') : '#',
             next ? (next[1] + ' ▶') : 'Último juego',
             !next
-        ));
-        nav.appendChild(sep());
+        )));
+        nav.appendChild(plegable(sep()));
+
+        // Pause
+        nav.pauseBtn = makePauseBtn();
+        nav.pauseSep = sep();
+        nav.pauseSep.style.display = 'none';
+        nav.appendChild(nav.pauseBtn);
+        nav.appendChild(nav.pauseSep);
 
         // Sound
         nav.appendChild(makeSoundBtn());
 
         document.body.appendChild(nav);
+        return nav;
     }
 
     /* ── DOMContentLoaded — nav for all devices ─────────────────────── */
@@ -322,7 +503,7 @@
         /* Navigation */
         var folder = detectFolder();
         var idx    = findGameIndex(folder);
-        if (idx >= 0) buildNav(idx);
+        if (idx >= 0) setupPause(folder, buildNav(idx));
 
         /* Fullscreen button — mobile only */
         if (!isMobile()) return;
@@ -391,7 +572,7 @@
             });
 
             function onOrientationChange() {
-                setTimeout(function () {
+                despues(function () {
                     var landscape = window.innerWidth > window.innerHeight;
                     if (landscape && rotateHint.style.display !== 'none') {
                         rotateHint.style.display = 'none';
@@ -408,7 +589,7 @@
         /* ── Helpers ── */
         function triggerResize() {
             [100, 350, 700].forEach(function (d) {
-                setTimeout(function () {
+                despues(function () {
                     window.dispatchEvent(new Event('resize'));
                     if (window.visualViewport) {
                         window.visualViewport.dispatchEvent(new Event('resize'));
@@ -430,7 +611,7 @@
             if (p && typeof p.then === 'function') {
                 p.then(function () { onEnterFSDone(); }).catch(function () {});
             } else {
-                setTimeout(onEnterFSDone, 200);
+                despues(onEnterFSDone, 200);
             }
         }
 

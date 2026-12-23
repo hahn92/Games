@@ -653,5 +653,81 @@ function check(name, cond) {
     check('fuera del botón el gesto sigue funcionando', onZone.prevented && swipes.join() === 'right');
 }
 
+/* ── GU.clock: el reloj que se para ───────────────────────────────────── */
+{
+    /* Un host con tiempo a mano: `avanza(ms)` dispara lo que venza. */
+    const dom = makeDom([]);
+    let t = 5000, id = 1, teclas = [];
+    const q = new Map();
+    const sandbox = {
+        document: dom.document, console, localStorage: undefined, navigator: { userAgent: 'node' }, devicePixelRatio: 1,
+        performance: { now: () => t }, Date: { now: () => 1e12 + t },
+        setTimeout: (fn, ms) => { q.set(id, { fn, at: t + (ms || 0) }); return id++; }, clearTimeout: i => q.delete(i),
+        setInterval: () => 0, clearInterval: i => q.delete(i),
+        requestAnimationFrame: fn => { q.set(id, { fn, at: t + 16 }); return id++; }, cancelAnimationFrame: i => q.delete(i),
+        addEventListener: (type, fn) => { if (type === 'keydown') teclas.push(fn); }
+    };
+    sandbox.window = sandbox.self = sandbox;
+    const nativo = sandbox.setTimeout(() => {}, 1e6);
+    vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(require('path').join(__dirname, 'game-utils.js'), 'utf8'), sandbox);
+    const avanza = ms => {
+        for (const fin = t + ms; t < fin;) {
+            t++;
+            for (const [k, v] of [...q]) if (v.at <= t && q.delete(k)) v.fn(t);
+        }
+    };
+    const clock = sandbox.GU.clock;
+
+    console.log('\nreloj pausable');
+    let tics = 0, tarde = 0, frames = 0, tsFrame = 0;
+    const cada = sandbox.setInterval(() => tics++, 100);
+    sandbox.setTimeout(() => tarde++, 300);
+    sandbox.requestAnimationFrame(function f(ts) { frames++; tsFrame = ts; sandbox.requestAnimationFrame(f); });
+    avanza(250);
+    check('sin pausar, el intervalo late a su ritmo', tics === 2 && tarde === 0);
+
+    clock.pause();
+    const antes = [tics, frames, sandbox.performance.now(), sandbox.Date.now()].join();
+    avanza(5000);
+    check('en pausa no corre nada: ni tics, ni frames, ni relojes',
+        [tics, frames, sandbox.performance.now(), sandbox.Date.now()].join() === antes && tarde === 0);
+
+    clock.resume();
+    avanza(49);
+    check('al volver, al temporizador le queda lo que le quedaba', tarde === 0 && tics === 2);
+    avanza(2);
+    check('y vence en su momento', tarde === 1 && tics === 3);
+    avanza(20);
+    check('el ts de los frames no trae el salto de la pausa', Math.abs(tsFrame - sandbox.performance.now()) < 20);
+
+    sandbox.clearInterval(cada);
+    avanza(500);
+    check('un intervalo rearmado tras la pausa se puede cancelar', tics === 3);
+
+    clock.pause();
+    let creado = 0, anulado = 0;
+    sandbox.setTimeout(() => creado++, 10);
+    sandbox.clearTimeout(sandbox.setTimeout(() => anulado++, 10));
+    avanza(100);
+    check('lo que se programa en pausa espera a que termine', creado === 0);
+    clock.resume();
+    avanza(12);
+    check('y corre al reanudar, salvo lo cancelado', creado === 1 && anulado === 0);
+
+    sandbox.clearTimeout(nativo);
+    check('un id creado antes de cargar el toolkit se sigue cancelando', !q.has(nativo));
+
+    const pulsa = key => { const e = { key, parada: false, preventDefault() {}, stopImmediatePropagation() { this.parada = true; } }; teclas.forEach(fn => fn(e)); return e.parada; };
+    check('jugando, las teclas pasan', pulsa('ArrowLeft') === false);
+    const teclado = sandbox.GU.keys({ izq: ['ArrowLeft'] }, { target: { addEventListener() {} } });
+    teclado.set('izq', true);
+    clock.pause();
+    check('pausar suelta las teclas mantenidas', teclado.down('izq') === false);
+    check('en pausa ninguna llega al juego', pulsa('ArrowLeft') === true && clock.paused());
+    pulsa('Escape');
+    check('Escape reanuda', !clock.paused());
+}
+
 console.log('\n' + pass + ' pasan, ' + fail + ' fallan');
 process.exit(fail ? 1 : 0);
