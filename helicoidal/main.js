@@ -213,7 +213,6 @@ function resetGame() {
     thetaVel = 0;
     ballY = 60;
     ballVY = 0;
-    ballRestingDisc = null;
     cameraY = 0;
     targetCameraY = 0;
     discs = [];
@@ -273,15 +272,11 @@ function endGame() {
 }
 
 /* ─────────────────────── Eventos: teclado ─────────────────────── */
-var keys = { left: false, right: false };
+/* GU.keys suelta todo al perder el foco y al pausar: con el mapa a mano, un
+ * alt-tab con la flecha pulsada dejaba la torre girando sola. */
+var keys = GU.keys({ left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'] });
 document.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
     if ((e.key === ' ' || e.key === 'Enter') && !isPlaying) { e.preventDefault(); startGame(); }
-});
-document.addEventListener('keyup', function (e) {
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
 });
 
 /* ─────────────────────── Eventos: puntero (drag horizontal) ─────────────────────── */
@@ -375,8 +370,8 @@ function updateParticles() {
 /* ─────────────────────── Lógica ─────────────────────── */
 function updatePhysics(dt) {
     // Rotación (inercia + teclado)
-    if (keys.left) thetaVel = -KEYBOARD_ROT_SPD;
-    else if (keys.right) thetaVel = KEYBOARD_ROT_SPD;
+    if (keys.down('left')) thetaVel = -KEYBOARD_ROT_SPD;
+    else if (keys.down('right')) thetaVel = KEYBOARD_ROT_SPD;
     theta += thetaVel;
     if (pointerId === null) thetaVel *= ROTATION_FRICTION;
 

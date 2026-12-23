@@ -174,15 +174,9 @@ function spawnPlatformAbove(topY) {
 }
 
 // ---- Input ----
-let keyLeft = false, keyRight = false;
-window.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keyLeft = true;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keyRight = true;
-});
-window.addEventListener('keyup', (e) => {
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keyLeft = false;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keyRight = false;
-});
+/* GU.keys suelta todo al perder el foco y al pausar: con el mapa a mano, un
+ * alt-tab con la flecha pulsada dejaba al personaje corriendo solo. */
+const keys = GU.keys({ left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'] });
 
 // Touch: mantener pulsada mitad izquierda/derecha
 let touchLeft = false, touchRight = false;
@@ -218,7 +212,8 @@ function startGame() {
     player.squish = 0;
     player.blink = 0;
     player.blinkTimer = 60;
-    keyLeft = keyRight = touchLeft = touchRight = false;
+    keys.clear();
+    touchLeft = touchRight = false;
     particles.clear();
     buildInitialPlatforms();
     popup.style.display = 'none';
@@ -244,8 +239,8 @@ function update() {
     if (!state.running) return;
 
     // movimiento horizontal
-    const left = keyLeft || touchLeft;
-    const right = keyRight || touchRight;
+    const left = keys.down('left') || touchLeft;
+    const right = keys.down('right') || touchRight;
     if (left && !right) { player.vx -= MOVE_ACCEL; player.facing = -1; }
     else if (right && !left) { player.vx += MOVE_ACCEL; player.facing = 1; }
     else player.vx *= MOVE_FRICTION;
