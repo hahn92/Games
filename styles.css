@@ -240,7 +240,10 @@ h1 {
         padding: 1rem 0.5rem;
     }
     .info-side {
-        max-width: 100vw;
+        /* border-box: con el padding por fuera medía 64 px más que la pantalla y
+           la página entera se desplazaba de lado en una ventana estrecha. */
+        box-sizing: border-box;
+        max-width: 100%;
         width: 100%;
         margin-top: 0;
         align-items: center;

@@ -63,10 +63,15 @@
         onMobile: function (gameSide, vHeight) {
             gameSide.style.justifyContent = 'center';
             gameSide.style.paddingTop = '0';
+            /* el margen del canvas lo empujaba 12 px hacia arriba, bajo la barra */
+            document.getElementById('tetrisCanvas').style.margin = '0';
         },
         fit: function (vHeight) {
             var canvas = document.getElementById('tetrisCanvas');
-            var availableHeight = vHeight - (isMobile() ? 50 : 0);
+            /* 96 y no los 50 de costumbre: el tablero va centrado, así que el hueco
+               se reparte arriba y abajo, y con 50 las dos primeras filas —donde nace
+               la pieza— y el HOLD quedaban debajo de la barra y del marcador. */
+            var availableHeight = vHeight - (isMobile() ? 96 : 0);
             var availableWidth = window.innerWidth - 16;
             var ratio = 320 / 640;
             var newHeight = Math.min(availableHeight, availableWidth / ratio);
@@ -82,6 +87,7 @@
             var canvas = document.getElementById('tetrisCanvas');
             canvas.style.width = '';
             canvas.style.height = '';
+            canvas.style.margin = '';
         },
     });
     </script>
