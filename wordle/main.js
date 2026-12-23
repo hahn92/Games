@@ -116,7 +116,7 @@ function highlightCurrentTile() {
 
 // ===================== INPUT =====================
 function handleKey(key) {
-    if (!isPlaying || gameEnded) return;
+    if (!isPlaying || gameEnded || revealing) return;
     if (key === '⌫' || key === 'Backspace') {
         if (currentCol > 0) {
             currentCol--;
@@ -153,6 +153,19 @@ function shakeCurrentRow() {
 }
 
 // ===================== SUBMIT =====================
+/* El volteo dura 1,3 s y `currentRow` no avanza hasta que acaba. Sin cerrar la
+ * entrada mientras tanto, un segundo Enter volvía a enviar la misma fila y
+ * gastaba otro intento, y una letra reescribía la palabra ya enviada. */
+var revealing = false;
+
+/* Y si se reinicia a medio volteo, lo que quede pendiente es de la palabra
+ * anterior: no puede pintar ni terminar la nueva. */
+var round = 0;
+function later(fn, ms) {
+    var mine = round;
+    setTimeout(function () { if (mine === round) fn(); }, ms);
+}
+
 function submitGuess() {
     if (currentCol < 5) {
         setStatus('Escribe 5 letras');
@@ -182,16 +195,17 @@ function submitGuess() {
         grid[currentRow][c].el.classList.remove('filled');
     }
 
+    revealing = true;
     // Animate tiles: flip 3D, reveal color at mid-flip
     for (var i = 0; i < 5; i++) {
         (function(idx, res) {
             var delay = idx * 200;
-            setTimeout(function() {
+            later(function() {
                 var el = grid[currentRow][idx].el;
                 el.classList.remove('pop', 'row-shake');
                 el.classList.add('flip');
                 // Apply color at midpoint (250ms into the 500ms flip)
-                setTimeout(function() {
+                later(function() {
                     el.classList.add(res);
                     el.classList.remove('flip');
                     // Update key status (priority: correct > present > absent)
@@ -207,7 +221,8 @@ function submitGuess() {
     }
 
     var totalDelay = 4 * 200 + 500; // last tile starts at 800ms, finishes 250ms in
-    setTimeout(function() {
+    later(function() {
+        revealing = false;
         // Sound based on result composition
         var hasCorrect = result.indexOf('correct') >= 0;
         var hasPresent = result.indexOf('present') >= 0;
@@ -228,17 +243,17 @@ function submitGuess() {
             // Bounce winning row
             for (var b = 0; b < 5; b++) {
                 (function(bi) {
-                    setTimeout(function() {
+                    later(function() {
                         var el = grid[currentRow][bi].el;
                         el.classList.add('bounce');
-                        setTimeout(function() { el.classList.remove('bounce'); }, 600);
+                        later(function() { el.classList.remove('bounce'); }, 600);
                     }, bi * 100);
                 })(b);
             }
             var attemptsText = (currentRow + 1) === 1 ? '1 intento' : (currentRow + 1) + ' intentos';
             GameAudio.win();
             showToast('¡Correcto en ' + attemptsText + '!');
-            setTimeout(function() {
+            later(function() {
                 document.getElementById('popupTitle').textContent = '¡Ganaste!';
                 document.getElementById('finalScore').textContent = 'Lo adivinaste en ' + attemptsText;
                 document.getElementById('revealWord').textContent = '';
@@ -254,7 +269,7 @@ function submitGuess() {
                 updateScores();
                 GameAudio.gameOver();
                 showToast('La palabra era: ' + target);
-                setTimeout(function() {
+                later(function() {
                     document.getElementById('popupTitle').textContent = '¡Sin suerte!';
                     document.getElementById('finalScore').textContent = 'Usaste todos los intentos';
                     document.getElementById('revealWord').textContent = 'La palabra era: ' + target;
@@ -270,7 +285,7 @@ function submitGuess() {
 }
 
 function showPopup() {
-    setTimeout(function() {
+    later(function() {
         document.getElementById('gameOverPopup').style.display = 'flex';
     }, 400);
 }
@@ -321,6 +336,7 @@ function startGame() {
     target = WORDS[Math.floor(Math.random() * WORDS.length)];
     currentRow = 0; currentCol = 0;
     isPlaying = true; gameEnded = false;
+    revealing = false; round++;
     keyStatus = {};
     buildGrid();
     buildKeyboard();
