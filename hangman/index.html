@@ -73,7 +73,7 @@
                 </div>
 
                 <!-- On-screen keyboard -->
-                <div>
+                <div id="keyboardHome">
                     <div class="section-label">Teclado</div>
                     <div id="keyboard"></div>
                 </div>
@@ -114,13 +114,29 @@
     <script>
     MobileLayout({
         mobileOnly: true,
-        startBtn: false,
         show: { mobileScore: 'block' },
         onMobile: function (gameSide, vHeight) {
             gameSide.style.overflowY = 'auto';
+            /* El teclado vive en el panel lateral, que en móvil no se ve: sin
+               traerlo aquí no había ninguna letra que pulsar y el juego no se
+               podía jugar en un teléfono. Se MUEVE, no se duplica, así que los
+               botones y su estado son los mismos. */
+            gameSide.appendChild(document.getElementById('keyboard'));
+            gameSide.classList.add('con-teclado');
+            /* La horca cede sitio para que palabra y teclado quepan sin
+               desplazar. Sólo cambia el tamaño en pantalla: el muñeco se dibuja
+               en coordenadas fijas y no se entera. */
+            var canvas = document.getElementById('hangmanCanvas');
+            var h = Math.max(120, Math.min(320, vHeight - 419));
+            canvas.style.height = h + 'px';
+            canvas.style.width  = h * 300 / 320 + 'px';
         },
         onReset: function (gameSide) {
             gameSide.style.overflowY = '';
+            gameSide.classList.remove('con-teclado');
+            document.getElementById('keyboardHome').appendChild(document.getElementById('keyboard'));
+            var canvas = document.getElementById('hangmanCanvas');
+            canvas.style.width = canvas.style.height = '';
         },
     });
     </script>
