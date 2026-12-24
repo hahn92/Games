@@ -248,7 +248,6 @@ function spawnParticles(x, y, color, n, spd) {
 }
 
 /* ── Input ──────────────────────────────────────────────── */
-var keys = { left: false, right: false };
 
 /* ── Physics constants ──────────────────────────────────── */
 var GRAVITY    = 950;     // px/s²
@@ -523,7 +522,7 @@ function updateBall(dt) {
        Holding a flipper is excluded so that cradling the ball still works. */
     var curSpd = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
     var inLane = ball.x > LANE_SEP;
-    if (curSpd < 45 && (inLane || !(keys.left || keys.right))) stallTimer += dt;
+    if (curSpd < 45 && (inLane || !(keys.down('left') || keys.down('right')))) stallTimer += dt;
     else stallTimer = 0;
 
     if (stallTimer > 2.0) {
@@ -574,8 +573,8 @@ function updateFlippers(dt) {
         if (Math.abs(diff) <= s) f.angle = targetAngle;
         else f.angle += (diff > 0 ? 1 : -1) * s;
     }
-    step(flipperL, keys.left  ? FL_UP : FL_REST);
-    step(flipperR, keys.right ? FL_UP : FL_REST);
+    step(flipperL, keys.down('left')  ? FL_UP : FL_REST);
+    step(flipperR, keys.down('right') ? FL_UP : FL_REST);
 }
 
 function updateParticles() {
@@ -1022,25 +1021,23 @@ function loop(ts) {
    INPUT — keyboard
 ═══════════════════════════════════════════════════════════ */
 
-document.addEventListener('keydown', function (e) {
-    switch (e.key) {
-        case 'z': case 'Z': case 'ArrowLeft':
-            keys.left = true; e.preventDefault(); break;
-        case 'x': case 'X': case 'ArrowRight':
-            keys.right = true; e.preventDefault(); break;
-        case ' ':
-            if (state === STATE.LAUNCH) plungerCharging = true;
-            e.preventDefault(); break;
-    }
-});
-
-document.addEventListener('keyup', function (e) {
-    switch (e.key) {
-        case 'z': case 'Z': case 'ArrowLeft':  keys.left  = false; break;
-        case 'x': case 'X': case 'ArrowRight': keys.right = false; break;
-        case ' ':
-            if (state === STATE.LAUNCH && plungerCharging) launchBall();
-            break;
+/* GU.keys suelta todo al perder el foco y al pausar: con el mapa a mano, un
+ * alt-tab con una flecha pulsada dejaba el flipper levantado para siempre. */
+var keys = GU.keys({
+    left:   ['ArrowLeft', 'z'],
+    right:  ['ArrowRight', 'x'],
+    plunge: [' ']
+}, {
+    preventDefault: true,
+    onPress: function (a) {
+        if (a === 'plunge' && state === STATE.LAUNCH) plungerCharging = true;
+    },
+    onRelease: function (a, e) {
+        if (a !== 'plunge' || state !== STATE.LAUNCH || !plungerCharging) return;
+        /* Sin evento no lo ha soltado el jugador, sino el foco o la pausa: se
+         * descarga el muelle en vez de lanzarle la bola sin que la vea. */
+        if (e) launchBall();
+        else { plungerCharging = false; plungerPower = 0; plungerY = 0; }
     }
 });
 
@@ -1075,8 +1072,8 @@ canvas.addEventListener('touchstart', function (e) {
         var ty = (t.clientY - rect.top)  * sy;
         var z  = touchZone(tx, ty);
         activeTouches[t.identifier] = z;
-        if (z === 'L') keys.left = true;
-        else if (z === 'R') keys.right = true;
+        if (z === 'L') keys.set('left', true);
+        else if (z === 'R') keys.set('right', true);
         else if (z === 'P' && state === STATE.LAUNCH) plungerCharging = true;
     }
 }, { passive: false });
@@ -1087,14 +1084,14 @@ canvas.addEventListener('touchend', function (e) {
         var t = e.changedTouches[i];
         var z = activeTouches[t.identifier];
         delete activeTouches[t.identifier];
-        if (z === 'L') keys.left  = anyTouchInZone('L');
-        else if (z === 'R') keys.right = anyTouchInZone('R');
+        if (z === 'L') keys.set('left', anyTouchInZone('L'));
+        else if (z === 'R') keys.set('right', anyTouchInZone('R'));
         else if (z === 'P') {
             if (state === STATE.LAUNCH && plungerCharging) launchBall();
         }
     }
     if (Object.keys(activeTouches).length === 0) {
-        keys.left = false; keys.right = false;
+        keys.set('left', false); keys.set('right', false);
     }
 }, { passive: false });
 
@@ -1102,8 +1099,8 @@ canvas.addEventListener('touchcancel', function (e) {
     for (var i = 0; i < e.changedTouches.length; i++) {
         delete activeTouches[e.changedTouches[i].identifier];
     }
-    keys.left = anyTouchInZone('L');
-    keys.right = anyTouchInZone('R');
+    keys.set('left', anyTouchInZone('L'));
+    keys.set('right', anyTouchInZone('R'));
 }, { passive: false });
 
 function anyTouchInZone(z) {

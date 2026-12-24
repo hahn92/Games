@@ -347,11 +347,12 @@ function endGame() {
     flashAlpha = 0.5;
     GameAudio.gameOver();
     setTimeout(function () {
+        if (!isGameOver) return;   // Reiniciar pulsado durante la espera
         popup.style.display = 'flex';
+        gameControls.idle();
         popupTitle.textContent = '¡Se acabó el tiempo!';
         finalScoreEl.textContent = 'Oro: ' + score + ' · Nivel ' + level;
         finalBestEl.textContent  = (score > 0 && score >= bestScore) ? '¡Nuevo récord!' : 'Récord: ' + bestScore;
-        restartBtn.disabled = false;
     }, 700);
 }
 
@@ -885,7 +886,7 @@ function startGame() {
     popup.style.display = 'none';
     isGameOver = false;
     isPlaying = true;
-    restartBtn.disabled = false;
+    gameControls.running();
     resetGame();
     GameAudio.start();
     if (!animFrameId) {

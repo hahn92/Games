@@ -33,6 +33,13 @@ const FIRE_COOLDOWN = 9;      // frames between shots (blocks keydown auto-repea
 const MAX_BULLETS = 3;        // bullets allowed on screen at once
 
 let playerX, bullets, invaders, invaderDir, invaderBullets, score, highScore, isPlaying;
+/* El récord va por GU.highScore: comparar, guardar y el valor por defecto en un
+ * solo sitio. `highScore` se mantiene porque el resto del fichero la lee.
+ *
+ * Tiene que vivir AQUÍ, a nivel de módulo: estuvo declarado dentro de
+ * resetGame() y endGame() no lo veía, así que perder la última vida lanzaba un
+ * ReferenceError y la partida se quedaba congelada, sin popup y sin récord. */
+const gameBest = GU.highScore('invadersHighScore');
 let lives, level, invulnTimer, fireTimer;
 /* decay 0.771 reproduce los 16 frames que duraba el contador anterior; la
  * amplitud era screenShake*0.4 en X y la mitad en Y, de ahí hit(6.4) y ratio 0.5.
@@ -123,10 +130,6 @@ function resetGame() {
     fireTimer = 0;
     shake.stop();
     isPlaying = false;
-/* El récord va por GU.highScore: comparar, guardar y el valor por defecto
- * en un solo sitio. `highScore` se mantiene porque el resto del fichero la lee. */
-var gameBest = GU.highScore('invadersHighScore');
-
     highScore = gameBest.display(0);
 
     spawnWave();

@@ -3,6 +3,10 @@
 Entrada por teclado o por toque a tiempo.
 
 ## Wordle (`wordle/`)
+- **La entrada se cierra durante el volteo** (`revealing`). Dura 1,3 s y `currentRow`
+  no avanza hasta el final, así que un doble Enter enviaba la fila dos veces y
+  gastaba dos intentos. Lo pendiente va por `later()`, que lo descarta si entre
+  medias se ha reiniciado.
 - On mobile: keyboard width set explicitly via JS (`Math.min(window.innerWidth - 16, 390) + 'px'`) to avoid iOS Safari overflow
 - `gameSide.overflowX = 'hidden'` and `overflowY = 'auto'` set separately (shorthand `overflow` not supported everywhere)
 
@@ -26,7 +30,10 @@ Entrada por teclado o por toque a tiempo.
   there is no key to press.
 - The gallows and body are drawn at **absolute pixel coordinates** (60, 190, 235…),
   not derived from canvas size. Only the base and pole read `H`. Resizing the canvas
-  dislocates the figure, which is why this game runs `mobileOnly` with no start button.
+  dislocates the figure, so on mobile only its CSS size changes, never `canvas.width`.
+- **En móvil el teclado se mueve a `gameSide`** (`onMobile`) y vuelve en `onReset`. Vive
+  en el panel lateral, que en un teléfono está oculto: durante mucho tiempo el juego
+  enseñaba la horca y ninguna letra que pulsar.
 - `#mScore` / `#mHighScore` are spans *inside* `#mobileScore` — a check that looks for
   `mobileScore.textContent =` will wrongly report this game as not updating its score.
 - Iniciar resets the score, Reiniciar keeps it. Categories lock while a round is live.

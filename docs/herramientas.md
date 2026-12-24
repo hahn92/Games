@@ -3,11 +3,21 @@
 ## Pruebas
 
 ```bash
+node juegos.test.js        # juega los 80 (o: node juegos.test.js snake pong)
 node game-utils.test.js    # el toolkit
 node sw.test.js            # el service worker
 ```
 
-Lo único del repo que se puede comprobar sin navegador. Cubre las piezas de
+Lo único del repo que se puede comprobar sin navegador.
+
+**`juegos.test.js` es la que hay que pasar después de tocar cualquier juego.** Juega
+cien segundos de cada uno con un DOM y un reloj de mentira y una semilla fija,
+llega al final de la partida cuando puede, pulsa «Jugar de nuevo» y comprueba que
+la pausa lo para todo. Busca lo que cargar la página no enseña: una función o una
+variable que se llama y no existe. Tarda unos veinte segundos y salió de encontrar,
+a la vez, spaceinvaders y whackamole sin final de partida → [Trampas](./trampas.md).
+
+`game-utils.test.js` cubre las piezas de
 `game-utils.js` que tocan el DOM (`GU.controls`, `GU.hud`) cargándolas en un `vm`
 con un doble de DOM escrito a mano — sin dependencias ni runner, porque este
 proyecto no tiene build y no va a tenerlo. Sale con código 1 si algo falla.

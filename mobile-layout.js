@@ -14,7 +14,7 @@
  *       onMobile:   function (gameSide, vHeight) { ... }, // extra mobile-only setup
  *       onReset:    function (gameSide) { ... },          // undo `onMobile`
  *       mobileOnly: false,   // true = skip the `innerWidth < 900` desktop-narrow branch
- *       startBtn:   true,    // false = never reveal #mobileStartBtn (hangman)
+ *       startBtn:   true,    // false = never reveal #mobileStartBtn
  *       background: 'var(--grad-bg)', // gameSide backdrop on mobile (pacman uses '#000')
  *       stopPropagation: false, // true = stopPropagation on the mobile start click
  *       actions:    ['rollBtn']  // botones del panel lateral que hacen falta para jugar
@@ -31,6 +31,16 @@
     }
     /* snake/main.js calls this global directly */
     window.isMobile = isMobile;
+
+    /* Sin tope inferior de zoom, Chrome de Android se aleja en cuanto algo mide
+     * más que la pantalla mientras carga —un canvas todavía sin ajustar basta— y
+     * `innerWidth` devuelve 414 en un teléfono de 390. Como todos los `fit` miden
+     * con él, el tablero salía más ancho que la pantalla y descentrado, unas
+     * veces sí y otras no. Ampliar con los dedos sigue funcionando. */
+    if (isMobile()) {
+        var vp = document.querySelector('meta[name="viewport"]');
+        if (vp && !/minimum-scale/.test(vp.content)) vp.content += ', minimum-scale=1';
+    }
 
     window.MobileLayout = function (cfg) {
         cfg = cfg || {};

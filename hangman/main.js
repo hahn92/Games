@@ -469,11 +469,4 @@ var gameControls = GU.controls({
     // Build keyboard (disabled until game starts)
     buildKeyboard();
     updateKeyboard();
-
-    // Show mobile start button if needed
-    const mobileStartBtn = document.getElementById('mobileStartBtn');
-    if (mobileStartBtn) {
-        const isMob = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-        if (isMob) mobileStartBtn.style.display = 'block';
-    }
 })();

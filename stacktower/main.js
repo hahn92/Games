@@ -178,10 +178,11 @@ function endGame() {
     }
     // popup diferido para mostrar el colapso
     setTimeout(function () {
+        if (!isGameOver) return;   // Reiniciar pulsado durante la espera
         popup.style.display = 'flex';
+        gameControls.idle();
         finalScoreEl.textContent = 'Altura: ' + score;
         finalBestEl.textContent = score > 0 && score >= bestScore ? '¡Nuevo récord!' : 'Récord: ' + bestScore;
-        restartBtn.disabled = false;
     }, 900);
 }
 
@@ -453,7 +454,7 @@ function startGame() {
     popup.style.display = 'none';
     isGameOver = false;
     isPlaying = true;
-    restartBtn.disabled = false;
+    gameControls.running();
     resetGame();
     GameAudio.start();
     if (!animFrameId) {

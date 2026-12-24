@@ -1,4 +1,4 @@
-// Atrapa Frutas — oleadas, combo, estrella, efectos, pausa, record
+// Atrapa Frutas — oleadas, combo, estrella, efectos, record
 var canvas = document.getElementById('catcherCanvas');
 var ctx = canvas.getContext('2d');
 var W = canvas.width;   // 400
@@ -10,7 +10,6 @@ var BASKET_SPEED = 7;
 // Fruit kinds: 0-9 fruits, 10 bomb, 11 star
 var FRUIT_COUNT = 10;
 var basket, items, score = 0, highScore, lives = 3, isPlaying, animFrameId, frame, spawnRate;
-var isPaused = false;
 
 // Waves
 var wave = 1;
@@ -402,7 +401,6 @@ function initGame() {
     shakeFrames = 0;
     flashColor = null; flashAlpha = 0;
     waveMsg = null;
-    isPaused = false;
     isPlaying = true;
     var wp = getWaveParams();
     spawnRate = wp.spawnRate;
@@ -668,22 +666,6 @@ function draw() {
         ctx.restore();
     }
 
-    // Pause overlay
-    if (isPaused) {
-        ctx.save();
-        ctx.globalAlpha = 0.6;
-        ctx.fillStyle = '#000';
-        ctx.fillRect(0, 0, W, H);
-        ctx.globalAlpha = 1;
-        ctx.font = 'bold 40px Arial';
-        ctx.fillStyle = '#fff';
-        ctx.textAlign = 'center';
-        ctx.fillText('PAUSA', W / 2, H / 2);
-        ctx.font = '18px Arial';
-        ctx.fillText('Presiona P para continuar', W / 2, H / 2 + 40);
-        ctx.restore();
-    }
-
     ctx.restore();
 }
 
@@ -713,7 +695,7 @@ function gameLoop(ts) {
     // Throttle to ~60fps on high-refresh screens
     if (ts - lastFrameTs < 15) { animFrameId = requestAnimationFrame(gameLoop); return; }
     lastFrameTs = ts;
-    if (!isPaused) update();
+    update();
     draw();
     animFrameId = requestAnimationFrame(gameLoop);
 }
@@ -743,22 +725,18 @@ function startGame() {
  * una flecha pulsada dejaba la cesta corriendo sola al volver. */
 var keys = GU.keys({
     left:  ['ArrowLeft', 'a'],
-    right: ['ArrowRight', 'd'],
-    pause: ['p']
-}, {
-    preventDefault: true,
-    onPress: function (a) { if (a === 'pause' && isPlaying) isPaused = !isPaused; }
-});
+    right: ['ArrowRight', 'd']
+}, { preventDefault: true });
 
 canvas.addEventListener('mousemove', function(e) {
-    if (!isPlaying || isPaused) return;
+    if (!isPlaying) return;
     var rect = canvas.getBoundingClientRect();
     var mx = (e.clientX - rect.left) * (W / rect.width);
     basket.x = Math.max(0, Math.min(W - BASKET_W, mx - BASKET_W / 2));
 });
 canvas.addEventListener('touchmove', function(e) {
     e.preventDefault();
-    if (!isPlaying || isPaused) return;
+    if (!isPlaying) return;
     var rect = canvas.getBoundingClientRect();
     var mx = (e.touches[0].clientX - rect.left) * (W / rect.width);
     basket.x = Math.max(0, Math.min(W - BASKET_W, mx - BASKET_W / 2));

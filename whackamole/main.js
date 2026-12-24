@@ -8,8 +8,8 @@ const MOLE_GOLDEN = 'golden'; // 15% chance, worth 3 pts
 const MOLE_EVIL   = 'evil';   // 10% chance, -1 pt
 
 let score = 0;
-let highScore = GameStore.getNum('whackHighScore', 0);
-let prevHighScore = highScore;   // récord al arrancar la partida (para detectar récord real)
+const gameBest = GU.highScore('whackHighScore');
+let highScore = gameBest.display(0);   // sube en vivo; se guarda al terminar
 let timeLeft = GAME_DURATION;
 let isPlaying = false;
 let moleInterval = null;
@@ -301,7 +301,6 @@ function startGame() {
     score = 0;
     streak = 0;
     timeLeft = GAME_DURATION;
-    prevHighScore = highScore;
     isPlaying = true;
     GameAudio.start();
 
@@ -343,24 +342,21 @@ function gameOver() {
     GameAudio.gameOver();
     clearInterval(moleInterval);
     clearInterval(timerInterval);
-    holeTimeouts.forEach(t => clearTimeout(t));
-    holeTimeouts = [];
+    clearAllHoleTimers();
 
     holes.forEach(h => h.classList.remove('active', 'whacked'));
 
     const popup = document.getElementById('gameOverPopup');
     const finalEl = document.getElementById('finalScore');
-    const newRecord = score >= highScore && score > 0;
+    /* Contra lo GUARDADO, no contra `highScore`: ése ya subió con la partida y
+     * compararse con él daba récord siempre que se empataba. */
+    const newRecord = gameBest.submit(score) && score > 0;
     finalEl.innerHTML = 'Puntaje: ' + score +
         (newRecord ? '<br><span style="color:#ffd700;font-size:1rem;">Nuevo record!</span>' : '') +
         '<br><span style="font-size:1rem;color:#8fd3f4;">Mejor: ' + highScore + '</span>';
 
     popup.style.display = 'flex';
     gameControls.idle();
-
-    if (document.getElementById('mobileStartBtn')) {
-        document.getElementById('mobileStartBtn').style.display = 'block';
-    }
 }
 
 /* ---- Wire buttons ---- */

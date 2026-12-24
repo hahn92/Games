@@ -74,7 +74,7 @@ congelada. Con el HUD compartido refrescar por frame ya no cuesta nada.
 | `GU.highScore` | 45/64 | el resto no guarda una marca única: estadísticas de victorias, récords por nivel o por tamaño, la banca de blackjack y los contadores de racha de wordle |
 | `Shake` | 22/64 | los demás no tienen sacudida |
 | `GU.swipe` | 21/64 | pong arrastra la pala en continuo y runner tiene zona de mantener pulsado con temporizador: no son gestos |
-| `GU.keys` | 16/64 | los demás usan keydown de flanco, sin estado retenido — ahí no hay tecla que encallar |
+| `GU.keys` | 21/80 | los demás usan keydown de flanco, sin estado retenido — ahí no hay tecla que encallar |
 | `GU.rafDraw` | 27/80 | son los juegos por turnos: el resto tiene algo moviéndose en casi todos los frames y no hay nada que ahorrar |
 | `GU.idleScreen` | 29/80 | quedan 4 con escena propia en el reposo (nonograma, runner, solitario, sudoku) y los que no tienen pantalla de reposo |
 | `GU.minimax` | 2/80 | timbiriche y gatosupremo. Los siete que ya tenían la suya siguen con ella: migrar una IA que funciona es riesgo sin ganancia |

@@ -9,6 +9,7 @@ because games already called them unqualified.
 | Group | API |
 |-------|-----|
 | Loop | `rafInterval(fn, ms)` / `rafClear(h)` — fixed-tick loop; `rafLoop(fn, minMs)` — free-running ~60fps loop, `fn(dt, ts)` with `dt` clamped so a backgrounded tab can't tunnel bodies through walls; `rafDraw(fn, {el, events, minMs})` — draw-on-demand loop for a board that only changes when something happens, `.invalidate()` asks for a frame |
+| Pausa | `GU.clock.pause()/.resume()/.paused()/.onChange(fn)`, `GU.clock.real` — el reloj de los 80 juegos. El botón ya lo pone la barra: un juego no llama a nada |
 | Math | `clamp`\*, `lerp`\*, `GU.dist`, `GU.dist2`, `GU.rand`, `GU.randInt`, `GU.pick`, `GU.shuffle`, `GU.angleDelta`, `GU.easeOutQuad` / `easeInQuad` / `easeInOutQuad` |
 | Collision | `GU.rectsOverlap(ax,ay,aw,ah, bx,by,bw,bh)`, `GU.circlesOverlap(x1,y1,r1, x2,y2,r2)` |
 | Color | `hexToRgb`\*, `shade(hex, ±d)`\* (additive), `GU.scaleColor(hex, f)` (multiplicative), `GU.rgba(hex, a)`, `GU.mixColor(a, b, t)` |
@@ -181,6 +182,24 @@ because games already called them unqualified.
     reconstruyen cada frame a propósito: así un botón que aparece según el turno
     no necesita que nadie lo sincronice.
 
+- **`clock`** — la pausa, hecha una vez para los ochenta. Un juego mide el tiempo por
+  cinco sitios (`requestAnimationFrame`, `setTimeout`, `setInterval`,
+  `performance.now`, `Date.now`) y parar sólo el bucle deja corriendo el resto: el
+  cronómetro sigue, el topo se esconde, la IA mueve. Como este fichero se carga
+  antes que `main.js`, sustituye los cinco globales por versiones que comparten un
+  reloj parable, y al reanudar el tiempo sigue donde estaba, sin salto.
+
+  Lo que hay que saber al tocarlo:
+
+  - **Un juego no monta su propia pausa.** fruitcatcher tenía una y se quitó: dos
+    controles del mismo estado acaban discrepando.
+  - **Lo que tenga que seguir vivo en pausa** —la interfaz, la pantalla completa—
+    usa `GU.clock.real.setTimeout`.
+  - En pausa las teclas no llegan al juego, pero el `keyup` sí: soltar una tecla
+    tiene que soltarla. Y `GU.keys` suelta todo al pausar.
+  - Las animaciones CSS no pasan por aquí; las para la clase `en-pausa` de
+    `styles.css`.
+
 - **`rafDraw`** — diecisiete juegos por turnos repintaban un tablero quieto sesenta
   veces por segundo. Medido en chess con el contexto instrumentado: **99 operaciones
   de canvas y 10 construcciones de degradado por frame** en la pantalla de reposo, o
@@ -287,7 +306,8 @@ because games already called them unqualified.
   la nave acelerando sola, la pala corriendo o al dino contra un cactus: el
   keyup se lo lleva la otra ventana y la tecla se queda pulsada para siempre.
   `GU.keys` suelta todo en `blur` y en `visibilitychange`. Migrados: asteroids,
-  breakout, fruitcatcher, platformer, pong, runner y spaceinvaders.
+  breakout, fruitcatcher, platformer, pong, runner y spaceinvaders. Quedaban tres sin
+  migrar que nadie había contado —helicoidal, pinball y saltador— y ya lo están.
 
   Los controles táctiles de esos juegos escribían en el MISMO mapa con teclas
   inventadas (`keys['thrust']`, `keys['left']`), lo que era la única forma de que
